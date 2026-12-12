@@ -1,85 +1,101 @@
-# Deployment and Validation Notes
+# Deployment and Validation
 
-This document records the major deployment stages and the validation observations from the project. It is a reproducible high-level runbook, not a dump of account-specific configuration or secrets.
+This document summarizes the main implementation stages and the checks recorded during the project. It is intended as a clear project runbook, not as a copy of account-specific settings or secrets.
 
-## 1. Network foundation
+## 1. Create the network foundation
 
-- Selected AWS Region: `ap-south-1` (Mumbai).
-- Created a VPC with CIDR `10.0.0.0/16`.
-- Planned public and private subnet tiers across two Availability Zones.
-- Used route tables and security groups to control traffic between the internet-facing load balancer, application instances, and database.
+- Selected the AWS Mumbai Region: `ap-south-1`.
+- Created a custom VPC with CIDR `10.0.0.0/16`.
+- Designed public and private subnet tiers across two Availability Zones.
+- Used route tables and security groups to control communication between the load balancer, application instances and database.
 
-**Design intent:** Public-facing traffic enters through the ALB. Application and database components are not intended to be exposed directly to the public internet.
+**Traffic design:** Public web traffic enters through the ALB. The application and database tiers are not intended to receive unrestricted direct internet traffic.
 
-## 2. Database tier
+## 2. Provision Amazon RDS for MySQL
 
-- Provisioned Amazon RDS for MySQL.
-- Configured database connectivity for the WordPress application tier.
-- Allowed inbound MySQL traffic on TCP 3306 from the application EC2 security group.
+- Created an Amazon RDS for MySQL database for WordPress.
+- Configured the application to connect to the RDS database endpoint.
+- Allowed inbound MySQL traffic on TCP port 3306 from the WordPress application EC2 security group.
+- Kept database credentials and endpoint information out of source control.
 
-Database passwords and endpoint values are deliberately not included in this repository. Store credentials securely and rotate any credential that may have been exposed during development.
+RDS is the WordPress database backend; MySQL is not documented as a database installed locally on the WordPress EC2 instance. The available implementation record does not confirm the RDS Multi-AZ deployment setting or a completed failover test.
 
-## 3. WordPress compute tier
+## 3. Prepare the WordPress application tier
 
-- Prepared EC2 instances running WordPress with Apache and PHP.
-- Created a launch template for Auto Scaling launches.
-- Configured an Auto Scaling group with:
-  - Minimum capacity: 1
-  - Desired capacity: 1
-  - Maximum capacity: 2
-- Registered the application instances with the ALB target group.
+- Prepared Ubuntu EC2 instances with Apache, PHP and WordPress.
+- Configured WordPress to use Amazon RDS for MySQL.
+- Created an EC2 Launch Template for instances launched by Auto Scaling.
+- Configured the Auto Scaling Group with the following capacity values:
 
-The original EC2 instance and an instance launched by the Auto Scaling group were both observed as healthy in the target group during validation.
+| Auto Scaling setting | Value |
+|---|---:|
+| Minimum | 1 |
+| Desired | 1 |
+| Maximum | 2 |
 
-## 4. Load balancing
+The original WordPress EC2 instance and an instance launched by the Auto Scaling Group were both observed as healthy in the ALB target group during validation. The original instance was not part of the Auto Scaling Group.
+
+## 4. Configure the Application Load Balancer
 
 - Created an internet-facing Application Load Balancer.
-- Configured an HTTP listener on port 80.
-- Forwarded requests to the WordPress target group.
-- Configured the target health check path as `/`.
+- Configured an HTTP listener on TCP port 80.
+- Forwarded incoming requests to the WordPress target group.
+- Set the target-group health-check path to `/`.
 
-HTTPS was not configured as part of the recorded implementation. Do not treat the HTTP listener as suitable for production credentials or user sessions.
+The recorded implementation used HTTP. HTTPS termination and an HTTP-to-HTTPS redirect were not confirmed as configured.
 
-## 5. Secure administration
+## 5. Configure secure instance administration
 
 - Attached an EC2 IAM instance profile with `AmazonSSMManagedInstanceCore`.
 - Configured Systems Manager interface VPC endpoints for private service connectivity.
-- Used Session Manager for administrative shell access.
+- Used AWS Systems Manager Session Manager for administrative shell access.
 
-The instance profile also included `CloudWatchAgentServerPolicy`; attaching this policy alone does not demonstrate that the CloudWatch Agent was installed, configured, or successfully publishing metrics and logs.
+The instance role also included `CloudWatchAgentServerPolicy`. An attached IAM policy alone does not prove that the CloudWatch Agent was installed, configured or successfully publishing telemetry.
 
-## 6. Monitoring setup
+## 6. Configure infrastructure monitoring
 
-Prometheus, Grafana, and Node Exporter were installed on the original WordPress EC2 instance. Grafana was used with the Node Exporter Full dashboard (dashboard ID 1860).
+Prometheus, Grafana and Node Exporter were installed on the original WordPress EC2 instance.
 
-Because these services were hosted on the original application instance, monitoring availability was tied to that host. This was a project implementation choice, not an independent monitoring architecture.
+- **Node Exporter** exposed host-level metrics.
+- **Prometheus** collected and stored metrics.
+- **Grafana** displayed the collected metrics through dashboards.
+- The Node Exporter Full dashboard (Grafana dashboard ID 1860) was used for host monitoring.
 
-## 7. Validation observations
+The screenshots in the repository provide visual evidence of the Prometheus graph and Grafana dashboard. Since the monitoring stack ran on the original application host, it was not independent of that instance.
 
-| Check | Recorded observation |
+## 7. Validation results
+
+| Validation | Recorded result |
 |---|---|
-| WordPress home page | Root path `/` returned HTTP 200 |
+| WordPress home page | `/` returned HTTP 200 |
 | WordPress login page | `/wp-login.php` returned HTTP 200 |
-| ALB target health | Original EC2 and Auto Scaling EC2 were both healthy at the time checked |
-| Session Manager | Used for administrative access |
-| Host monitoring | Prometheus, Grafana, and Node Exporter configured on original EC2 |
+| ALB target health | Original EC2 and Auto Scaling EC2 were both healthy when checked |
+| Session Manager | Used for administrative shell access |
+| Host monitoring | Prometheus, Grafana and Node Exporter configured on the original EC2 instance |
 
-### Tests not confirmed
+These results describe the state observed during testing. They do not guarantee that the resources remain active or that failure recovery has been fully validated.
 
-- An EC2 termination / Auto Scaling replacement exercise was not confirmed as completed.
-- Multi-instance consistency of WordPress uploads and media was not validated.
-- HTTPS/TLS configuration was not completed.
-- Independent monitoring failover was not implemented.
+## 8. Tests not confirmed
 
-## 8. Operational checklist
+The following items should not be represented as completed tests:
 
-Before treating a similar deployment as production-ready, validate at least:
+- Terminating an Auto Scaling-managed EC2 instance and verifying successful replacement.
+- Confirming that a replacement instance completes application bootstrap and serves WordPress.
+- Validating consistent WordPress uploads and media across multiple EC2 instances.
+- Configuring and testing HTTPS/TLS on the ALB.
+- Performing an RDS restore or Multi-AZ failover exercise.
+- Demonstrating independent monitoring availability during an application-host outage.
 
-- [ ] HTTPS listener, certificate, and HTTP-to-HTTPS redirect.
-- [ ] Application health checks and failure behavior.
-- [ ] EC2 replacement test and successful instance bootstrap.
-- [ ] Persistent shared storage for WordPress uploads.
-- [ ] Database backups, restore test, and maintenance configuration.
-- [ ] Monitoring and alert delivery from an independent monitoring service.
-- [ ] Least-privilege IAM and reviewed security-group rules.
-- [ ] Backup and recovery procedures documented and tested.
+## 9. Operational validation checklist
+
+Before using a similar design for production workloads, validate:
+
+- [ ] HTTPS listener on port 443 with an ACM certificate and HTTP-to-HTTPS redirect.
+- [ ] ALB health checks and application failure behavior.
+- [ ] Auto Scaling replacement, bootstrap and target registration.
+- [ ] Shared persistent storage for WordPress uploads and media.
+- [ ] RDS backup retention and a successful database restore test.
+- [ ] RDS deployment mode and Multi-AZ behavior, where required.
+- [ ] Monitoring and alert delivery independent of application instances.
+- [ ] Least-privilege IAM roles and reviewed security-group rules.
+- [ ] Documented backup, recovery and cleanup procedures.
