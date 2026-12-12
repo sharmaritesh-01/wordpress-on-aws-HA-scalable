@@ -8,52 +8,13 @@ The infrastructure was built in the AWS Mumbai Region (`ap-south-1`) using a VPC
 
 ## Architecture diagram
 
-The following Mermaid diagram was authored for this repository from the project's implementation notes. It is a logical view; it does not imply that every component was deployed redundantly in both Availability Zones.
+The editable architecture diagram is maintained as a native diagrams.net / draw.io file:
 
-```mermaid
-flowchart TB
-    user["Website visitor"]
-    admin["Administrator"]
-    internet((Internet))
+- [Open or download the draw.io diagram](aws-wordpress-architecture.drawio)
 
-    subgraph aws["AWS Region: ap-south-1"]
-      subgraph vpc["VPC: 10.0.0.0/16"]
-        subgraph public["Public subnet tier"]
-          alb["Application Load Balancer\nHTTP :80"]
-        end
+To edit it, open [diagrams.net](https://app.diagrams.net/), choose **File → Open From → Device**, and select the downloaded `.drawio` file.
 
-        subgraph private["Private application / data subnet tier"]
-          tg["ALB Target Group\nHealth check: /"]
-          ec2a["Original EC2\nWordPress + Apache/PHP"]
-          asg["Auto Scaling Group\nMin 1 · Desired 1 · Max 2"]
-          ec2b["Auto Scaling EC2\nWordPress"]
-          rds["Amazon RDS\nMySQL"]
-        end
-
-        subgraph management["Private management connectivity"]
-          endpoints["Systems Manager\nInterface VPC Endpoints"]
-        end
-      end
-
-      iam["EC2 IAM Instance Profile\nAmazonSSMManagedInstanceCore"]
-      monitor["Prometheus + Grafana\nNode Exporter on original EC2"]
-      ssm["AWS Systems Manager\nSession Manager"]
-    end
-
-    user --> internet --> alb
-    alb --> tg
-    tg --> ec2a
-    tg --> ec2b
-    asg -. manages capacity .-> ec2b
-    ec2a -->|"TCP 3306"| rds
-    ec2b -->|"TCP 3306"| rds
-    admin --> ssm --> endpoints
-    endpoints --> ec2a
-    endpoints --> ec2b
-    iam -. attached to .-> ec2a
-    iam -. attached to .-> ec2b
-    ec2a --- monitor
-```
+The diagram distinguishes the public ALB subnets, private application tier, private database tier, and Systems Manager management path. It also shows the original EC2 host separately from the Auto Scaling-launched EC2 instance. The two healthy targets were observed during validation; the ASG configuration itself was Min 1 / Desired 1 / Max 2. The diagram does not imply that the original EC2 instance is managed by the Auto Scaling group.
 
 ## Request flow
 
