@@ -67,6 +67,12 @@ The Node Exporter Full dashboard (Grafana dashboard ID 1860) was used to view ho
 
 This setup provided practical infrastructure observability. It was not a highly available monitoring tier because Prometheus and Grafana shared the lifecycle of the original application instance.
 
+## Screenshot and endpoint hygiene
+
+The committed monitoring screenshots were captured from the project environment and visibly contain a public host address and direct HTTP monitoring URLs. Treat these as historical evidence, not as recommended exposure.
+
+Before sharing the repository publicly, replace the screenshots with sanitized versions that conceal public IP addresses, hostnames and direct service URLs. Restrict Prometheus and Grafana to trusted networks or access them through an authenticated, controlled path; do not expose their web interfaces directly to the public internet.
+
 ## Production security improvements
 
 1. Configure TLS termination on the ALB with an AWS Certificate Manager certificate and redirect HTTP traffic to HTTPS.
