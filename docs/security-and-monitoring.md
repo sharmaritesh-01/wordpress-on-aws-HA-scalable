@@ -2,56 +2,78 @@
 
 ## Network security
 
-The VPC uses separate public and private subnet tiers. The intended traffic boundaries are:
+The project uses a custom VPC with public and private subnet tiers. The intended traffic boundaries are:
 
 | Source | Destination | Port / protocol | Purpose |
 |---|---|---|---|
-| Internet clients | Application Load Balancer | TCP 80 / HTTP | Website access |
-| ALB security group | WordPress EC2 security group | Application listener port | Forward application requests |
-| WordPress EC2 security group | RDS security group | TCP 3306 | MySQL connectivity |
-| Administrator | AWS Systems Manager | AWS service connectivity | Session Manager access |
+| Internet clients | Application Load Balancer | TCP 80 / HTTP | Public website access |
+| ALB security group | WordPress EC2 security group | Configured application port | Forward web requests |
+| WordPress EC2 security group | RDS security group | TCP 3306 | MySQL database connectivity |
+| Managed EC2 instance | Systems Manager endpoints | HTTPS / TCP 443 | Session Manager and Systems Manager communication |
 
-Security-group references should be preferred over broad source CIDRs for tier-to-tier communication. The exact inbound application rule should match the listener and target-group configuration in use.
+Use security-group references for communication between tiers wherever possible. Avoid broad inbound rules for application administration or database access. The application rule must match the listener and target-group port actually configured.
 
-## Identity and access management
+## IAM and instance administration
 
-The EC2 instance profile was configured with:
+The EC2 instance profile included:
 
 - `AmazonSSMManagedInstanceCore` to support Systems Manager managed-instance functionality.
-- `CloudWatchAgentServerPolicy` was also attached as part of the instance role configuration.
+- `CloudWatchAgentServerPolicy` as part of the instance role configuration.
 
-An attached policy is not proof that a corresponding agent is installed or sending telemetry. Verify agent installation, configuration, and successful delivery separately.
+AWS Systems Manager Session Manager was used for administrative shell access. This avoids depending on an inbound public SSH rule for routine administration.
 
-For ongoing administration:
-- Use IAM roles rather than long-lived access keys on instances.
-- Grant administrators only the permissions required for their responsibilities.
-- Avoid public SSH access where Session Manager is available.
-- Do not store credentials in source control, shell history, or application logs.
+An attached IAM policy is not evidence that an agent is installed or publishing data. CloudWatch Agent installation and telemetry delivery must be checked independently before claiming CloudWatch monitoring.
 
-## Database access
+Recommended operational practices:
 
-The RDS MySQL security group was configured to accept TCP 3306 from the WordPress EC2 security group. The database should not have a public inbound rule for general internet sources.
+- Prefer IAM roles over long-lived AWS access keys on EC2 instances.
+- Grant only the permissions required for each workload and administrator.
+- Use Session Manager where possible instead of exposing SSH.
+- Keep credentials out of source control, shell history and application logs.
 
-Use a secret-management solution for database credentials. If a password has been exposed during development, rotate it and update the application configuration securely.
+## Amazon RDS for MySQL security
 
-## Monitoring
+WordPress uses Amazon RDS for MySQL as its database backend.
 
-The project used the following components on the original WordPress EC2 instance:
+- The application connects to RDS over TCP port 3306.
+- The RDS security group permits MySQL traffic from the WordPress EC2 security group.
+- Do not expose the database to unrestricted internet sources.
+- Keep the RDS endpoint and database credentials out of public documentation.
+- Store credentials in an appropriate secret-management service and restrict access to them.
 
-- **Node Exporter:** Exposes host-level metrics.
-- **Prometheus:** Scrapes and stores metrics.
-- **Grafana:** Visualizes metrics through dashboards.
-- **Node Exporter Full:** Grafana dashboard ID 1860.
+The repository does not publish database passwords, usernames, endpoint values or other sensitive configuration.
 
-This setup provided a practical introduction to infrastructure monitoring. It was not a highly available monitoring tier because the monitoring services shared the lifecycle of the original application instance.
+## Monitoring architecture
 
-## Production hardening recommendations
+The project used the following monitoring components on the original WordPress EC2 instance:
 
-1. Terminate TLS at the ALB using an ACM certificate and redirect HTTP to HTTPS.
-2. Keep RDS private and restrict database ingress to the application security group.
-3. Use AWS Systems Manager for access and review IAM permissions periodically.
-4. Store application secrets in AWS Secrets Manager or Systems Manager Parameter Store with appropriate access controls.
-5. Move monitoring to an independent service or dedicated monitoring tier.
-6. Configure alerting for host health, application availability, database health, and capacity.
-7. Define log retention, backup retention, and recovery objectives.
-8. Review security-group rules and remove unused ingress and egress permissions.
+| Component | Role |
+|---|---|
+| Node Exporter | Exposes host-level metrics |
+| Prometheus | Scrapes and stores metrics |
+| Grafana | Visualizes metrics through dashboards |
+
+The Node Exporter Full dashboard (Grafana dashboard ID 1860) was used to view host metrics.
+
+### Monitoring screenshots
+
+**Prometheus graph**
+
+![Prometheus graph dashboard](../screenshots/Prometheus__graph_dashboard.png)
+
+**Grafana dashboard**
+
+![Grafana dashboard](../screenshots/Grafana_dashboard.png)
+
+This setup provided practical infrastructure observability. It was not a highly available monitoring tier because Prometheus and Grafana shared the lifecycle of the original application instance.
+
+## Production security improvements
+
+1. Configure TLS termination on the ALB with an AWS Certificate Manager certificate and redirect HTTP traffic to HTTPS.
+2. Keep RDS private and restrict inbound MySQL access to the application security group.
+3. Use Systems Manager for administration and review IAM permissions regularly.
+4. Store database credentials in AWS Secrets Manager or Systems Manager Parameter Store with least-privilege access.
+5. Review security-group rules and remove unused ingress and egress permissions.
+6. Define backup retention, log retention and recovery objectives.
+7. Move monitoring to an independent host or managed service if monitoring must remain available during application-host failure.
+8. Configure and test alerts for application availability, EC2 health, database health and capacity.
