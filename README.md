@@ -98,6 +98,10 @@ These are point-in-time observations, not a guarantee that the AWS resources are
 - [Security and monitoring](docs/security-and-monitoring.md)
 - [Known limitations and next steps](docs/limitations-and-next-steps.md)
 
+### Screenshot hygiene
+
+The monitoring screenshots are historical evidence from the project environment. Before keeping this repository public, replace them with sanitized copies that hide public IP addresses, hostnames, and direct monitoring service URLs. Do not expose Prometheus or Grafana directly to the internet.
+
 ## Security
 
 Credentials and environment-specific secrets are intentionally excluded. Never commit private keys, AWS access keys, database passwords, or an unredacted `wp-config.php`. Use IAM roles and an appropriate secret-management service for operational credentials.
