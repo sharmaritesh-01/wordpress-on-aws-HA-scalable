@@ -63,6 +63,127 @@ Monitoring was installed on the original WordPress EC2 instance; it was not depl
 | Web application | WordPress, Apache, PHP |
 | Operating system | Ubuntu |
 
+## Ubuntu EC2 setup commands
+
+The following commands provide a reference for preparing the Ubuntu EC2 instance, installing the WordPress web-server dependencies, connecting to Amazon RDS for MySQL, and checking the monitoring services.
+
+> **Note:** This is a consolidated command reference based on the project setup, not a verified terminal-history export. Replace the RDS placeholders with the values from your own database configuration. The monitoring section contains service checks and management commands; it does not represent the complete installation process for Prometheus, Grafana, or Node Exporter.
+
+### 1. Update Ubuntu and install Apache
+
+```bash
+# Update the Ubuntu package lists
+sudo apt update -y
+
+# Install the Apache web server
+sudo apt install apache2 -y
+
+# Enable Apache at boot and start it immediately
+sudo systemctl enable --now apache2
+
+# Check the Apache service status
+sudo systemctl status apache2
+```
+
+### 2. Install PHP and required extensions
+
+```bash
+# Install PHP and extensions required by WordPress
+sudo apt install php libapache2-mod-php php-mysql php-curl php-gd php-mbstring php-xml php-xmlrpc php-soap php-intl php-zip -y
+
+# Verify the installed PHP version
+php -v
+
+# Restart Apache to apply PHP configuration
+sudo systemctl restart apache2
+
+# Enable Apache URL rewriting for WordPress permalinks
+sudo a2enmod rewrite
+```
+
+### 3. Download and configure WordPress files
+
+```bash
+# Move to the temporary directory
+cd /tmp
+
+# Download the latest WordPress package
+wget https://wordpress.org/latest.tar.gz
+
+# Extract the WordPress archive
+tar -xvzf latest.tar.gz
+
+# Copy WordPress files into Apache's document root
+sudo cp -r wordpress/* /var/www/html/
+```
+
+### 4. Set WordPress file ownership and permissions
+
+```bash
+# Set Apache as the owner of the WordPress files
+sudo chown -R www-data:www-data /var/www/html/
+
+# Set directory permissions to 755
+sudo find /var/www/html/ -type d -exec chmod 755 {} \;
+
+# Set file permissions to 644
+sudo find /var/www/html/ -type f -exec chmod 644 {} \;
+```
+
+### 5. Connect to Amazon RDS for MySQL
+
+```bash
+# Install the MySQL command-line client
+sudo apt install mysql-client -y
+
+# Connect to the RDS MySQL database
+# Replace the placeholders with your actual RDS endpoint and database username
+mysql -h <RDS-ENDPOINT> -P 3306 -u <DB-USERNAME> -p
+```
+
+### 6. Verify Apache and WordPress responses
+
+```bash
+# Check the local web-server response
+curl -I http://localhost
+
+# Check the WordPress login page response
+curl -I http://localhost/wp-login.php
+```
+
+### 7. Node Exporter service check
+
+```bash
+# Create a dedicated system user for Node Exporter
+sudo useradd --no-create-home --shell /bin/false node_exporter
+
+# Check the Node Exporter service status
+sudo systemctl status node_exporter
+```
+
+### 8. Prometheus service checks
+
+```bash
+# Check the Prometheus service status
+sudo systemctl status prometheus
+
+# Enable Prometheus to start automatically at boot
+sudo systemctl enable prometheus
+```
+
+### 9. Grafana service checks
+
+```bash
+# Check the Grafana service status
+sudo systemctl status grafana-server
+
+# Enable Grafana to start automatically at boot
+sudo systemctl enable grafana-server
+
+# Restart Grafana to apply configuration changes
+sudo systemctl restart grafana-server
+```
+
 ## Repository structure
 
 ```text
