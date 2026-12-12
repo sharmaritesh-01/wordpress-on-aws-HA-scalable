@@ -2,17 +2,15 @@
 
 ## Overview
 
-The project deploys WordPress on Amazon EC2 behind an internet-facing Application Load Balancer. The application tier connects to Amazon RDS for MySQL in the VPC. An Auto Scaling group provides a mechanism to adjust the EC2 capacity, while AWS Systems Manager Session Manager provides administrative access without requiring public SSH access to the managed instances.
+The project deploys WordPress on Amazon EC2 behind an internet-facing Application Load Balancer. The application tier connects to Amazon RDS for MySQL in the VPC. An Auto Scaling group provides a mechanism to adjust EC2 capacity, while AWS Systems Manager Session Manager provides administrative access without requiring public SSH access to the managed instances.
 
 The infrastructure was built in the AWS Mumbai Region (`ap-south-1`) using a VPC with CIDR `10.0.0.0/16`, public and private subnets, and subnet placement across two Availability Zones.
 
 ## Architecture diagram
 
-The editable architecture diagram is maintained as a native diagrams.net / draw.io file:
+The architecture diagram is provided as a PNG image in the repository's [screenshots directory](../screenshots/wordpress-aws-architecture.drawio.png).
 
-- [Open or download the draw.io diagram](aws-wordpress-architecture.drawio)
-
-To edit it, open [diagrams.net](https://app.diagrams.net/), choose **File → Open From → Device**, and select the downloaded `.drawio` file.
+![AWS WordPress architecture](../screenshots/wordpress-aws-architecture.drawio.png)
 
 The diagram distinguishes the public ALB subnets, private application tier, private database tier, and Systems Manager management path. It also shows the original EC2 host separately from the Auto Scaling-launched EC2 instance. The two healthy targets were observed during validation; the ASG configuration itself was Min 1 / Desired 1 / Max 2. The diagram does not imply that the original EC2 instance is managed by the Auto Scaling group.
 
