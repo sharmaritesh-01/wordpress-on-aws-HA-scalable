@@ -1,32 +1,70 @@
-# Architecture and Traffic Flow
+# Architecture and Request Flow
 
 ## Overview
 
-The project deploys WordPress on Amazon EC2 behind an internet-facing Application Load Balancer. The application tier connects to Amazon RDS for MySQL in the VPC. An Auto Scaling group provides a mechanism to adjust EC2 capacity, while AWS Systems Manager Session Manager provides administrative access without requiring public SSH access to the managed instances.
+The project hosts WordPress on Amazon EC2 behind an internet-facing Application Load Balancer. The application tier uses Amazon RDS for MySQL as its database. An EC2 Launch Template and Auto Scaling Group provide a controlled way to launch and manage application capacity.
 
-The infrastructure was built in the AWS Mumbai Region (`ap-south-1`) using a VPC with CIDR `10.0.0.0/16`, public and private subnets, and subnet placement across two Availability Zones.
+The infrastructure was created in the AWS Mumbai Region (`ap-south-1`) in a custom VPC with CIDR `10.0.0.0/16`. Public and private subnet tiers were planned across two Availability Zones to separate internet-facing components from application and database resources.
 
 ## Architecture diagram
 
-The architecture diagram is provided as a PNG image in the repository's [screenshots directory](../screenshots/wordpress-aws-architecture.drawio.png).
+![AWS WordPress architecture](../screenshots/aws%20architecture%20diagram.png)
 
-![AWS WordPress architecture](../screenshots/wordpress-aws-architecture.drawio.png)
+The diagram shows the public ALB entry point, application EC2 instances, RDS MySQL, and the Systems Manager administration path. It distinguishes the original WordPress EC2 instance from the EC2 instance launched through the Auto Scaling Group.
 
-The diagram distinguishes the public ALB subnets, private application tier, private database tier, and Systems Manager management path. It also shows the original EC2 host separately from the Auto Scaling-launched EC2 instance. The two healthy targets were observed during validation; the ASG configuration itself was Min 1 / Desired 1 / Max 2. The diagram does not imply that the original EC2 instance is managed by the Auto Scaling group.
+**Important:** The original EC2 instance was not a member of the Auto Scaling Group. During validation, both it and the Auto Scaling-launched instance appeared as healthy targets in the ALB target group.
 
-## Request flow
+## Network and application layers
 
-1. A visitor sends an HTTP request to the public ALB endpoint.
-2. The ALB forwards eligible requests to registered EC2 targets in its target group.
-3. The target group's health check uses the application root path (`/`) to determine target health.
-4. WordPress executes on EC2 using Apache and PHP.
-5. WordPress connects to the RDS MySQL database over TCP port 3306. The database security group permits the application tier rather than opening MySQL broadly to the internet.
-6. The Auto Scaling group maintains the configured capacity range and uses its launch template when it launches an instance.
+| Component | Responsibility |
+|---|---|
+| VPC | Provides an isolated network for the project resources. |
+| Public subnets | Host the internet-facing ALB and provide the public ingress path. |
+| Private subnets | Provide network placement for application and database resources, according to the configured subnet and routing design. |
+| Application Load Balancer | Receives client HTTP requests and forwards them to healthy registered targets. |
+| Target group | Registers EC2 application targets and evaluates their health using the configured `/` path. |
+| EC2 | Runs Ubuntu, Apache, PHP and WordPress. |
+| Launch Template | Defines the EC2 configuration used for Auto Scaling launches. |
+| Auto Scaling Group | Maintains the configured capacity range: minimum 1, desired 1 and maximum 2. |
+| Amazon RDS for MySQL | Provides the managed relational database used by WordPress. |
+| Systems Manager | Provides administrative access through Session Manager without relying on inbound public SSH for routine access. |
 
-## Administration flow
+## Website request flow
 
-Administrators connect through AWS Systems Manager Session Manager. The EC2 instance profile includes `AmazonSSMManagedInstanceCore`; Systems Manager interface VPC endpoints provide private connectivity to the service where configured. This avoids depending on an inbound public SSH rule for routine instance administration.
+1. A browser sends an HTTP request to the public ALB endpoint.
+2. The ALB listener on TCP port 80 forwards the request to the WordPress target group.
+3. The target group checks application health using the root path (`/`).
+4. A healthy EC2 target receives the request.
+5. Apache and PHP process the WordPress request.
+6. WordPress connects to Amazon RDS for MySQL over TCP port 3306.
+7. The RDS security group permits database traffic from the application EC2 security group; MySQL is not intended to be exposed directly to public internet sources.
 
-## Important implementation distinction
+## Auto Scaling flow
 
-The original WordPress EC2 instance also hosted Prometheus, Grafana, and Node Exporter. Monitoring was therefore not deployed as an independent, highly available monitoring tier. The project also did not complete shared WordPress media storage. These constraints are documented in [limitations and next steps](limitations-and-next-steps.md).
+The Auto Scaling Group uses the configured Launch Template when it needs to launch an instance. Its recorded capacity settings are:
+
+| Setting | Value |
+|---|---:|
+| Minimum capacity | 1 |
+| Desired capacity | 1 |
+| Maximum capacity | 2 |
+
+The ALB target group showed two healthy targets—the original EC2 instance and the Auto Scaling-launched instance—during the recorded validation. This confirms that both targets were registered and healthy at that point. It does not, by itself, confirm an instance replacement or recovery exercise.
+
+## Database design
+
+WordPress uses **Amazon RDS for MySQL** as its database backend. The database is a managed AWS service and is separate from the EC2 application hosts. The application connects to the RDS endpoint on TCP 3306 using database credentials configured on the application side.
+
+The repository intentionally does not publish the RDS endpoint, database name, username, password, or other account-specific values. The exact RDS deployment mode and a completed Multi-AZ failover test are not confirmed in the available implementation record.
+
+## Secure administration flow
+
+Administrators use AWS Systems Manager Session Manager to open a shell on managed EC2 instances. The EC2 instance profile includes `AmazonSSMManagedInstanceCore`, and Systems Manager interface VPC endpoints were configured for private service connectivity.
+
+This provides an administration path that does not require routine inbound SSH access to the instances.
+
+## Monitoring placement
+
+Prometheus, Grafana and Node Exporter were installed on the original WordPress EC2 instance. This provided host-level metrics and dashboards, but the monitoring services shared the lifecycle of that host. Monitoring was not deployed as a separate highly available tier.
+
+See [Security and monitoring](security-and-monitoring.md) and [Known limitations](limitations-and-next-steps.md) for the operational details.
