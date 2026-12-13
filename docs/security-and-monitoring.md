@@ -100,34 +100,7 @@ curl http://localhost:9100/metrics
 
 The package and systemd service are named `prometheus-node-exporter`. This is different from manually creating a user or service named `node_exporter`.
 
-#### 4. Configure Prometheus to scrape Node Exporter
-
-Open the Prometheus configuration file:
-
-```bash
-sudo nano /etc/prometheus/prometheus.yml
 ```
-
-Add the following job under the existing top-level `scrape_configs:` section. Preserve the existing global settings and any other scrape jobs.
-
-```yaml
-  - job_name: 'wordpress-server'
-    static_configs:
-      - targets: ['localhost:9100']
-```
-
-Check the YAML indentation, save the file, and restart Prometheus:
-
-```bash
-# Restart Prometheus so it loads the updated scrape configuration
-sudo systemctl restart prometheus
-
-# Check Prometheus service status
-sudo systemctl status prometheus
-```
-
-After Prometheus restarts, open its Targets page at `http://<PROMETHEUS-HOST>:9090/targets` from an allowed network and confirm that the `wordpress-server` target is UP. Do not expose the Prometheus interface directly to the public internet.
-
 #### 5. Add the Grafana APT repository and install Grafana
 
 Grafana was installed from the official Grafana APT repository:
@@ -176,11 +149,12 @@ curl -fsS http://localhost:9100/metrics | head
 
 #### 7. Configure Grafana
 
-1. Open Grafana at `http://<GRAFANA-HOST>:3000` from a permitted network.
-2. Add Prometheus as a data source.
-3. Set the Prometheus server URL to `http://localhost:9090` when Grafana and Prometheus are running on the same EC2 instance.
-4. Save and test the data source.
-5. Import the Node Exporter Full dashboard using dashboard ID `1860`.
+1. After Prometheus Active(Runnning) status open its Targets page at `http://<PROMETHEUS-HOST>:9090/targets` from an allowed network and confirm that the `wordpress-server` target is UP. Do not expose the Prometheus interface directly to the public internet.
+2. Open Grafana at `http://<GRAFANA-HOST>:3000` from a permitted network. (Default username and password is admin)
+3. Add Prometheus as a data source.
+4. Set the Prometheus server URL to `http://localhost:9090` when Grafana and Prometheus are running on the same EC2 instance.
+5. Save and test the data source.
+6. Import the Node Exporter Full dashboard using dashboard ID `1860`.
 
 If Grafana and Prometheus are moved to different hosts, replace `localhost` with the reachable private address of the Prometheus host and update the network rules accordingly.
 
