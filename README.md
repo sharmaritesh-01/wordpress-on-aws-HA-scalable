@@ -67,7 +67,7 @@ Monitoring was installed on the original WordPress EC2 instance; it was not depl
 
 The following commands provide a reference for preparing the Ubuntu EC2 instance, installing the WordPress web-server dependencies, connecting to Amazon RDS for MySQL, and checking the monitoring services.
 
-> **Note:** This is a consolidated command reference based on the project setup, not a verified terminal-history export. Replace the RDS placeholders with the values from your own database configuration. The monitoring section contains service checks and management commands; it does not represent the complete installation process for Prometheus, Grafana, or Node Exporter.
+> **Scope:** These commands document the main Ubuntu setup procedure used for this project. They are provided as a reproducible reference; package versions and AWS resource values may differ in another environment. Replace the RDS placeholders with values from your own database configuration. The complete monitoring installation and configuration procedure is documented in [Security and monitoring](docs/security-and-monitoring.md#monitoring-installation-and-configuration).
 
 ### 1. Update Ubuntu and install Apache
 
@@ -151,38 +151,19 @@ curl -I http://localhost
 curl -I http://localhost/wp-login.php
 ```
 
-### 7. Node Exporter service check
+### 7. Prometheus, Node Exporter and Grafana
 
-```bash
-# Create a dedicated system user for Node Exporter
-sudo useradd --no-create-home --shell /bin/false node_exporter
+The monitoring stack was installed on the original WordPress EC2 instance. Node Exporter exposed host metrics on TCP port 9100, Prometheus collected those metrics on port 9090, and Grafana provided dashboards on port 3000.
 
-# Check the Node Exporter service status
-sudo systemctl status node_exporter
-```
+The Node Exporter package used on Ubuntu was `prometheus-node-exporter`; its systemd service is also named `prometheus-node-exporter`.
 
-### 8. Prometheus service checks
+The complete installation, Prometheus scrape configuration, service verification commands and Grafana repository setup are documented in [Security and monitoring — Monitoring installation and configuration](docs/security-and-monitoring.md#monitoring-installation-and-configuration).
 
-```bash
-# Check the Prometheus service status
-sudo systemctl status prometheus
-
-# Enable Prometheus to start automatically at boot
-sudo systemctl enable prometheus
-```
-
-### 9. Grafana service checks
-
-```bash
-# Check the Grafana service status
-sudo systemctl status grafana-server
-
-# Enable Grafana to start automatically at boot
-sudo systemctl enable grafana-server
-
-# Restart Grafana to apply configuration changes
-sudo systemctl restart grafana-server
-```
+| Component | Ubuntu package / service | Default port |
+|---|---|---:|
+| Prometheus | `prometheus` | 9090 |
+| Node Exporter | `prometheus-node-exporter` | 9100 |
+| Grafana | `grafana` / `grafana-server` | 3000 |
 
 ## Repository structure
 
