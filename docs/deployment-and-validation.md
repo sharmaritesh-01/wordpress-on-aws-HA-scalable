@@ -54,14 +54,16 @@ The instance role also included `CloudWatchAgentServerPolicy`. An attached IAM p
 
 ## 6. Configure infrastructure monitoring
 
-Prometheus, Grafana and Node Exporter were installed on the original WordPress EC2 instance.
+Prometheus, Grafana and the Ubuntu `prometheus-node-exporter` package were installed on the original WordPress EC2 instance.
 
-- **Node Exporter** exposed host-level metrics.
-- **Prometheus** collected and stored metrics.
-- **Grafana** displayed the collected metrics through dashboards.
+- **Node Exporter** exposed host-level metrics on TCP port 9100.
+- **Prometheus** scraped `localhost:9100` using the `wordpress-server` job and provided its web interface on port 9090.
+- **Grafana** used Prometheus as a data source and provided dashboards on port 3000.
 - The Node Exporter Full dashboard (Grafana dashboard ID 1860) was used for host monitoring.
 
-The screenshots in the repository provide visual evidence of the Prometheus graph and Grafana dashboard. Since the monitoring stack ran on the original application host, it was not independent of that instance.
+The complete package installation, Grafana APT repository setup, Prometheus scrape configuration and verification commands are documented in [Security and monitoring](security-and-monitoring.md#monitoring-installation-and-configuration). The screenshots provide visual evidence of the Prometheus graph and Grafana dashboard.
+
+Since the monitoring stack ran on the original application host, it was not independent of that instance.
 
 ## 7. Validation results
 
