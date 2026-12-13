@@ -45,15 +45,144 @@ The repository does not publish database passwords, usernames, endpoint values o
 
 ## Monitoring architecture
 
-The project used the following monitoring components on the original WordPress EC2 instance:
+The monitoring stack was installed on the original WordPress EC2 instance. The components had the following roles:
 
-| Component | Role |
-|---|---|
-| Node Exporter | Exposes host-level metrics |
-| Prometheus | Scrapes and stores metrics |
-| Grafana | Visualizes metrics through dashboards |
+| Component | Role | Port |
+|---|---|---:|
+| Node Exporter | Exposes host-level Linux metrics | 9100 |
+| Prometheus | Scrapes and stores metrics | 9090 |
+| Grafana | Displays metrics in dashboards | 3000 |
 
-The Node Exporter Full dashboard (Grafana dashboard ID 1860) was used to view host metrics.
+Prometheus scraped Node Exporter from `localhost:9100` using the `wordpress-server` scrape job. The Node Exporter Full dashboard (Grafana dashboard ID 1860) was used to view host metrics.
+
+### Monitoring installation and configuration
+
+The following procedure documents the package installation and configuration used for the Ubuntu monitoring host. Run the commands on the original WordPress EC2 instance with an account that has sudo privileges.
+
+#### 1. Update Ubuntu and install prerequisites
+
+```bash
+# Refresh package metadata and install available package updates
+sudo apt update
+sudo apt upgrade -y
+
+# Install utilities required for repository and package setup
+sudo apt install -y wget curl apt-transport-https software-properties-common
+```
+
+#### 2. Install Prometheus
+
+```bash
+# Install Prometheus from the Ubuntu package repository
+sudo apt install -y prometheus
+
+# Enable Prometheus at boot and start it now
+sudo systemctl enable --now prometheus
+
+# Check the Prometheus health endpoint
+curl http://localhost:9090/-/healthy
+```
+
+Prometheus configuration file: `/etc/prometheus/prometheus.yml`.
+
+#### 3. Install Node Exporter
+
+```bash
+# Install the Ubuntu Node Exporter package
+sudo apt install -y prometheus-node-exporter
+
+# Enable the service at boot and start it now
+sudo systemctl enable --now prometheus-node-exporter
+
+# Confirm that Node Exporter is returning host metrics
+curl http://localhost:9100/metrics
+```
+
+The package and systemd service are named `prometheus-node-exporter`. This is different from manually creating a user or service named `node_exporter`.
+
+#### 4. Configure Prometheus to scrape Node Exporter
+
+Open the Prometheus configuration file:
+
+```bash
+sudo nano /etc/prometheus/prometheus.yml
+```
+
+Add the following job under the existing top-level `scrape_configs:` section. Preserve the existing global settings and any other scrape jobs.
+
+```yaml
+  - job_name: 'wordpress-server'
+    static_configs:
+      - targets: ['localhost:9100']
+```
+
+Check the YAML indentation, save the file, and restart Prometheus:
+
+```bash
+# Restart Prometheus so it loads the updated scrape configuration
+sudo systemctl restart prometheus
+
+# Check Prometheus service status
+sudo systemctl status prometheus
+```
+
+After Prometheus restarts, open its Targets page at `http://<PROMETHEUS-HOST>:9090/targets` from an allowed network and confirm that the `wordpress-server` target is UP. Do not expose the Prometheus interface directly to the public internet.
+
+#### 5. Add the Grafana APT repository and install Grafana
+
+Grafana was installed from the official Grafana APT repository:
+
+```bash
+# Create the directory used for APT repository signing keys
+sudo mkdir -p /etc/apt/keyrings
+
+# Download and register the Grafana package signing key
+wget -q -O - https://apt.grafana.com/gpg.key | gpg --dearmor | sudo tee /etc/apt/keyrings/grafana.gpg > /dev/null
+
+# Add the stable Grafana APT repository
+echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main" | sudo tee /etc/apt/sources.list.d/grafana.list
+
+# Refresh package metadata and install Grafana
+sudo apt update
+sudo apt install -y grafana
+
+# Enable Grafana at boot and start it now
+sudo systemctl enable --now grafana-server
+```
+
+Verify the Grafana service:
+
+```bash
+sudo systemctl status grafana-server
+```
+
+Grafana listens on TCP port 3000 by default. Access it through a restricted administrative path, not an unrestricted public security-group rule.
+
+#### 6. Verify the monitoring services and ports
+
+```bash
+# Check all three systemd services
+sudo systemctl status prometheus
+sudo systemctl status prometheus-node-exporter
+sudo systemctl status grafana-server
+
+# Check whether the expected TCP ports are listening
+sudo ss -tulpn | grep -E ':3000|:9090|:9100'
+
+# Check Prometheus health and Node Exporter metrics locally
+curl -fsS http://localhost:9090/-/healthy
+curl -fsS http://localhost:9100/metrics | head
+```
+
+#### 7. Configure Grafana
+
+1. Open Grafana at `http://<GRAFANA-HOST>:3000` from a permitted network.
+2. Add Prometheus as a data source.
+3. Set the Prometheus server URL to `http://localhost:9090` when Grafana and Prometheus are running on the same EC2 instance.
+4. Save and test the data source.
+5. Import the Node Exporter Full dashboard using dashboard ID `1860`.
+
+If Grafana and Prometheus are moved to different hosts, replace `localhost` with the reachable private address of the Prometheus host and update the network rules accordingly.
 
 ### Monitoring screenshots
 
