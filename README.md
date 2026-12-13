@@ -165,6 +165,8 @@ The complete installation, Prometheus scrape configuration, service verification
 | Node Exporter | `prometheus-node-exporter` | 9100 |
 | Grafana | `grafana` / `grafana-server` | 3000 |
 
+Note: Updated ports at AWS security group - Inbound rule.
+
 ## Repository structure
 
 ```text
