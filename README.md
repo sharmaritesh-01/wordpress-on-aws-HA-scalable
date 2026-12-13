@@ -4,7 +4,7 @@ A practical AWS DevOps project that deploys WordPress behind an **Application Lo
 
 The implementation demonstrates a multi-tier AWS architecture, private database connectivity, secure instance administration through AWS Systems Manager, and infrastructure monitoring with Prometheus and Grafana.
 
-> **Implementation scope:** This is a hands-on portfolio project with high-availability building blocks. The ALB, multi-AZ subnet design, Auto Scaling configuration, and managed RDS database are implemented. Some end-to-end resilience capabilities—such as shared WordPress media storage, a confirmed RDS Multi-AZ deployment, and controlled failover testing—are not claimed as completed. See [Known limitations](docs/limitations-and-next-steps.md).
+> **Implementation scope:** This is a hands-on project with high-availability building blocks. The ALB, multi-AZ subnet design, Auto Scaling configuration, and managed RDS database are implemented. Some end-to-end resilience capabilities—such as shared WordPress media storage, a confirmed RDS Multi-AZ deployment, and controlled failover testing—are not claimed as completed. See [Known limitations](docs/limitations-and-next-steps.md).
 
 ## Architecture at a glance
 
